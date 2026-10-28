@@ -67,15 +67,15 @@ void manual_control(void)
 		{
 			if(channels[3]<1400)
 			{
-				stepper_motor_set(&motor_y,1,6000, 0);
+				stepper_motor_set(&motor_y,1,4000, 0);
 			}
 			else if(channels[3]>= 1400 && channels[3]<1600 )
 			{
-				stepper_motor_set(&motor_y,1,4500, 0);
+				stepper_motor_set(&motor_y,1,3000, 0);
 			}
 			else if(channels[3]>= 1600)
 			{
-				stepper_motor_set(&motor_y,1,3000, 0);
+				stepper_motor_set(&motor_y,1,2000, 0);
 			}
 
 		}
@@ -84,15 +84,15 @@ void manual_control(void)
 			{
 				if(channels[3] >= 600)
 				{
-					stepper_motor_set(&motor_y,1,6000, 1);
+					stepper_motor_set(&motor_y,1,4000, 1);
 				}
 				else if(channels[3] >= 400 && channels[3]<600 )
 				{
-					stepper_motor_set(&motor_y,1,4500, 1);
+					stepper_motor_set(&motor_y,1,3000, 1);
 				}
 				else if(channels[3] < 400 && channels[3]>100 )
 				{
-					stepper_motor_set(&motor_y,1,3000, 1);
+					stepper_motor_set(&motor_y,1,2000, 1);
 				}
 			}
 

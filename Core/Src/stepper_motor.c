@@ -26,11 +26,11 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 {
 	if(motor_busy)
 	{
-		return HAL_ERROR;
+		return;
 	}
 	if(step == 0)
 	{
-		return HAL_OK;
+		return;
 	}
 
 	HAL_GPIO_WritePin(motor->port, PIN(motor->pin_ena), GPIO_PIN_RESET);
@@ -48,23 +48,23 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 	off_ticks = delay;
 	step_high = 0;
 	motor_busy = 1;
-	uint16_t first_compare = (uint16_t)(__HAL_GET_COUNTER(&htim3)+ 1000U);
-	__HAL_SET_COMPARE(&htim3,TIM_CHANNEL_2,first_compare);
-	__HAL_CLEAR_FLAG(&htim3,TIM_FLAG_CC2);
-	HAL_StatusTypeDef stauts = HAL_TIM_OC_START_IT(&htim3,TIM_CHANNEL_2);
+	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(&htim3)+ 1000U);
+	__HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_2,first_compare);
+	__HAL_TIM_CLEAR_FLAG(&htim3,TIM_FLAG_CC2);
+	HAL_StatusTypeDef status = HAL_TIM_OC_Start_IT(&htim3,TIM_CHANNEL_2);
 
 	if(status != HAL_OK)
 	{
 		motor_busy = 0;
 	}
 
-	return status;
+	return;
 
 }
 
 void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim)
 {
-	if(htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_3)
+	if(htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_2)
 	{
 		uint16_t interval;
 		step_high = !step_high;
@@ -74,19 +74,19 @@ void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim)
 		}
 		else
 		{
-			step_remaining--;
-			if(step_remaining == 0)
+			steps_remaining--;
+			if(steps_remaining == 0)
 			{
-				HAL_TIM_OC_STOP_IT(&htim3,TIM_CHANNEL_2);
+				HAL_TIM_OC_Stop_IT(&htim3,TIM_CHANNEL_2);
 				motor_busy = 0;
 				return;
 			}
-			interval = off_tick;
+			interval = off_ticks;
 
 		}
-		uint16_t previous_compare = (uint16_t)__HAL_GET_COMPARE(&htim3,TIM_CHANNEL_2);
+		uint16_t previous_compare = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3,TIM_CHANNEL_2);
 		uint16_t next_compare = (uint16_t)(previous_compare + interval);
-		__HAL_SET_COMPARE(&htim3,TIM_CHANNEL_2,next_compare);
+		__HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_2,next_compare);
 	}
 }
 

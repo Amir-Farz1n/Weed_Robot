@@ -176,8 +176,11 @@ int main(void)
 
 
 
+
+
   while (1)
   {
+
 	  /*while(channels[0]>1700)
 	  	{
 		  magnetron_set(WEED_D);
@@ -875,16 +878,16 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 	if(huart->Instance == USART3)
 		{
-			if(size > previous_dma_position)
+			if(Size > previous_dma_position)
 			{
 				for(uint16_t i = previous_dma_position ; i < Size ; i++)
 				{
 					UART_CollectByte(command_dma_buffer[i]);
 				}
 			}
-			else if(size < previous_dma_position)
+			else if(Size < previous_dma_position)
 			{
-				for(uint8_16 i = previous_dma_position ; i < UART_DMA_SIZE ; i++)
+				for(uint16_t i = previous_dma_position ; i < UART_DMA_SIZE ; i++)
 				{
 					UART_CollectByte(command_dma_buffer[i]);
 				}
