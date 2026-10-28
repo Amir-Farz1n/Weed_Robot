@@ -69,6 +69,7 @@ TIM_HandleTypeDef htim3;
 UART_HandleTypeDef huart2;
 UART_HandleTypeDef huart3;
 DMA_HandleTypeDef hdma_usart2_rx;
+DMA_HandleTypeDef hdma_usart3_rx;
 
 PCD_HandleTypeDef hpcd_USB_OTG_FS;
 
@@ -88,6 +89,7 @@ StepperMotor_t motor_y = {GPIOF,12,13,3};
 StepperMotor_t motor_x = {GPIOD,12,13,11};
 DriveWheel_t wheel_right = {&hi2c1,GPIOB,GPIO_PIN_4};
 DriveWheel_t wheel_left = {&hi2c2,GPIOB,GPIO_PIN_10};
+static uint16_t previous_dma_position = 0;
 
 
 /* USER CODE END PV */
@@ -153,12 +155,12 @@ int main(void)
   MX_I2C2_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  HAL_UART_Receive_IT(&huart3, &rx_byte, 1);
+
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
-
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   RF_receiver_init();
+  status_receiver_init();
 
   /* USER CODE END 2 */
 
@@ -764,6 +766,9 @@ static void MX_DMA_Init(void)
   __HAL_RCC_DMA1_CLK_ENABLE();
 
   /* DMA interrupt init */
+  /* DMA1_Stream1_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Stream1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Stream1_IRQn);
   /* DMA1_Stream5_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Stream5_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(DMA1_Stream5_IRQn);
@@ -861,6 +866,36 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+	if(huart->Instance == USART2)
+	{
+		RF_signal_process(sbus_buf,Size);
+	}
+
+	if(huart->Instance == USART3)
+		{
+			if(size > previous_dma_position)
+			{
+				for(uint16_t i = previous_dma_position ; i < Size ; i++)
+				{
+					UART_CollectByte(command_dma_buffer[i]);
+				}
+			}
+			else if(size < previous_dma_position)
+			{
+				for(uint8_16 i = previous_dma_position ; i < UART_DMA_SIZE ; i++)
+				{
+					UART_CollectByte(command_dma_buffer[i]);
+				}
+				for(uint16_t i = 0 ; i < Size ; i++)
+				{
+					UART_CollectByte(command_dma_buffer[i]);
+				}
+			}
+			previous_dma_position = Size;
+		}
+}
 
 /* USER CODE END 4 */
 

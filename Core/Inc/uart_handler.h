@@ -12,7 +12,16 @@
 #include "robot_state.h"
 #include <stdint.h>
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart);
+#define UART_DMA_SIZE 256U
+#define COMMAND_SIZE 96U
+#define COMMAND_SLOT 8U
+
+extern uint8_t command_dma_buffer[UART_DMA_SIZE];
+
+void UART_CollectByte(uint8_t byte);
+void status_receiver_init();
+void ProcessCommand();
+
 
 
 
