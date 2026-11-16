@@ -9,22 +9,12 @@
 #include "stepper_motor.h"
 #include "robot_state.h"
 
-extern UART_HandleTypeDef huart3;
 
-extern TIM_HandleTypeDef htim1;
-extern TIM_HandleTypeDef htim2;
 extern TIM_HandleTypeDef htim3;
-
-static volatile uint32_t steps_remaining = 0;
-static volatile uint8_t motor_busy = 0;
-static volatile uint8_t step_high = 0;
-
-static uint16_t off_ticks;
-
 
 void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint8_t dir)
 {
-	if(motor_busy)
+	if(motor->motor_busy)
 	{
 		return;
 	}
@@ -44,51 +34,49 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 		HAL_GPIO_WritePin(motor->port, PIN(motor->pin_dir), GPIO_PIN_RESET);
 	}
 
-	steps_remaining = step;
-	off_ticks = delay;
-	step_high = 0;
-	motor_busy = 1;
-	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(&htim3)+ 1000U);
-	__HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_2,first_compare);
-	__HAL_TIM_CLEAR_FLAG(&htim3,TIM_FLAG_CC2);
-	HAL_StatusTypeDef status = HAL_TIM_OC_Start_IT(&htim3,TIM_CHANNEL_2);
+	motor->steps_remaining = step;
+	motor->off_ticks = delay;
+	motor->step_high = 0;
+	motor->motor_busy = 1;
+	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(motor->htim)+ 1000U);
+	__HAL_TIM_SET_COMPARE(motor->htim, motor->channel, first_compare);
+	__HAL_TIM_CLEAR_FLAG(motor->htim, motor->cc_flag);
+	HAL_StatusTypeDef status = HAL_TIM_OC_Start_IT(motor->htim, motor->channel);
 
 	if(status != HAL_OK)
 	{
-		motor_busy = 0;
+		motor->motor_busy = 0;
 	}
 
 	return;
 
 }
 
-void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim)
+void motor_set_compare(StepperMotor_t *motor)
 {
-	if(htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_2)
+	uint16_t interval;
+	motor->step_high = !motor->step_high;
+	if(motor->step_high)
 	{
-		uint16_t interval;
-		step_high = !step_high;
-		if(step_high)
-		{
-			interval = 10U;
-		}
-		else
-		{
-			steps_remaining--;
-			if(steps_remaining == 0)
-			{
-				HAL_TIM_OC_Stop_IT(&htim3,TIM_CHANNEL_2);
-				motor_busy = 0;
-				return;
-			}
-			interval = off_ticks;
-
-		}
-		uint16_t previous_compare = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3,TIM_CHANNEL_2);
-		uint16_t next_compare = (uint16_t)(previous_compare + interval);
-		__HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_2,next_compare);
+		interval = 10U;
 	}
+	else
+	{
+		motor->steps_remaining--;
+		if(motor->steps_remaining == 0)
+		{
+			HAL_TIM_OC_Stop_IT(motor->htim, motor->channel);
+			motor->motor_busy = 0;
+			return;
+		}
+		interval = motor->off_ticks;
+
+	}
+	uint16_t previous_compare = (uint16_t)__HAL_TIM_GET_COMPARE(motor->htim, motor->channel);
+	uint16_t next_compare = (uint16_t)(previous_compare + interval);
+	__HAL_TIM_SET_COMPARE(motor->htim, motor->channel, next_compare);
 }
+
 
 void servo_motor_set(uint32_t angel)
 {

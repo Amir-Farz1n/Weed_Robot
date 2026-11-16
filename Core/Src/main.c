@@ -85,8 +85,27 @@ extern volatile float weed_y;
 extern volatile float weed_z;
 char msg_1[256];
 uint32_t servo_pulse1;
-StepperMotor_t motor_y = {GPIOF,12,13,3};
-StepperMotor_t motor_x = {GPIOD,12,13,11};
+StepperMotor_t motor_y = {
+		.port = GPIOF,
+		.pin_ena = 12,
+		.pin_dir = 13,
+		.htim = &htim3,
+		.channel = TIM_CHANNEL_2,
+		.active_channel = HAL_TIM_ACTIVE_CHANNEL_2,
+		.cc_flag = TIM_FLAG_CC2,
+		.off_ticks = 10U
+};
+StepperMotor_t motor_y = {
+		.port = GPIOD,
+		.pin_ena = 12,
+		.pin_dir = 13,
+		.htim = &htim3,
+		.channel = TIM_CHANNEL_3,
+		.active_channel = HAL_TIM_ACTIVE_CHANNEL_3,
+		.cc_flag = TIM_FLAG_CC3,
+		.off_ticks = 10U
+};
+
 DriveWheel_t wheel_right = {&hi2c1,GPIOB,GPIO_PIN_4};
 DriveWheel_t wheel_left = {&hi2c2,GPIOB,GPIO_PIN_10};
 static uint16_t previous_dma_position = 0;
@@ -651,6 +670,10 @@ static void MX_TIM3_Init(void)
   {
     Error_Handler();
   }
+  if (HAL_TIM_OC_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_3) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE BEGIN TIM3_Init 2 */
 
   /* USER CODE END TIM3_Init 2 */
@@ -898,6 +921,18 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 			}
 			previous_dma_position = Size;
 		}
+}
+
+void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim)
+{
+	if(htim->Instance == motor_y.htim->Instance && htim->Channel == motor_y.active_channel)
+	{
+		motor_set_compare(motor_y);
+	}
+	else if(htim->Instance == motor_x.htim->Instance && htim->Channel == motor_x.active_channel)
+	{
+		motor_set_compare(motor_x);
+	}
 }
 
 /* USER CODE END 4 */
