@@ -93,9 +93,11 @@ StepperMotor_t motor_y = {
 		.channel = TIM_CHANNEL_2,
 		.active_channel = HAL_TIM_ACTIVE_CHANNEL_2,
 		.cc_flag = TIM_FLAG_CC2,
-		.off_ticks = 10U
+		.off_ticks = 10U,
+		.home_port = GPIOC,
+		.home_pin = GPIO_PIN_6
 };
-StepperMotor_t motor_y = {
+StepperMotor_t motor_x = {
 		.port = GPIOD,
 		.pin_ena = 12,
 		.pin_dir = 13,
@@ -103,7 +105,9 @@ StepperMotor_t motor_y = {
 		.channel = TIM_CHANNEL_3,
 		.active_channel = HAL_TIM_ACTIVE_CHANNEL_3,
 		.cc_flag = TIM_FLAG_CC3,
-		.off_ticks = 10U
+		.off_ticks = 10U,
+		.home_port = GPIOB,
+		.home_pin = GPIO_PIN_8
 };
 
 DriveWheel_t wheel_right = {&hi2c1,GPIOB,GPIO_PIN_4};
@@ -180,6 +184,9 @@ int main(void)
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   RF_receiver_init();
   status_receiver_init();
+
+  motor_x.at_home = (HAL_GPIO_ReadPin(motor_x.home_port, motor_x.home_pin) == GPIO_PIN_SET);
+  motor_y.at_home = (HAL_GPIO_ReadPin(motor_y.home_port, motor_y.home_pin)== GPIO_PIN_SET);
 
   /* USER CODE END 2 */
 
@@ -880,12 +887,31 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(USB_OverCurrent_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : PC6 */
+  GPIO_InitStruct.Pin = GPIO_PIN_6;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
   /*Configure GPIO pin : PC9 */
   GPIO_InitStruct.Pin = GPIO_PIN_9;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : PB8 */
+  GPIO_InitStruct.Pin = GPIO_PIN_8;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */
@@ -927,11 +953,25 @@ void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim)
 {
 	if(htim->Instance == motor_y.htim->Instance && htim->Channel == motor_y.active_channel)
 	{
-		motor_set_compare(motor_y);
+		motor_set_compare(&motor_y);
 	}
 	else if(htim->Instance == motor_x.htim->Instance && htim->Channel == motor_x.active_channel)
 	{
-		motor_set_compare(motor_x);
+		motor_set_compare(&motor_x);
+	}
+}
+
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+	if(GPIO_Pin == motor_x.home_pin)
+	{
+		motor_x.home_pending = 1;
+		motor_x.home_last_edge = HAL_GetTick();
+	}
+	if(GPIO_Pin == motor_y.home_pin)
+	{
+		motor_y.home_pending = 1;
+		motor_y.home_last_edge = HAL_GetTick();
 	}
 }
 

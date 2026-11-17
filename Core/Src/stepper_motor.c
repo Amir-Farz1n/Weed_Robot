@@ -11,6 +11,7 @@
 
 
 extern TIM_HandleTypeDef htim3;
+extern TIM_HandleTypeDef htim2;
 
 void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint8_t dir)
 {
@@ -38,7 +39,8 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 	motor->off_ticks = delay;
 	motor->step_high = 0;
 	motor->motor_busy = 1;
-	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(motor->htim)+ 1000U);
+	motor->stop_request = 0U;
+	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(motor->htim)+ motor->off_ticks);
 	__HAL_TIM_SET_COMPARE(motor->htim, motor->channel, first_compare);
 	__HAL_TIM_CLEAR_FLAG(motor->htim, motor->cc_flag);
 	HAL_StatusTypeDef status = HAL_TIM_OC_Start_IT(motor->htim, motor->channel);
@@ -54,6 +56,10 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 
 void motor_set_compare(StepperMotor_t *motor)
 {
+	if (!motor->motor_busy || motor->steps_remaining == 0U)
+	    {
+	        return;
+	    }
 	uint16_t interval;
 	motor->step_high = !motor->step_high;
 	if(motor->step_high)
@@ -63,10 +69,12 @@ void motor_set_compare(StepperMotor_t *motor)
 	else
 	{
 		motor->steps_remaining--;
-		if(motor->steps_remaining == 0)
+		if(motor->steps_remaining == 0 || motor->stop_request == 1)
 		{
 			HAL_TIM_OC_Stop_IT(motor->htim, motor->channel);
-			motor->motor_busy = 0;
+			motor->motor_busy = 0U;
+			motor->steps_remaining = 0U;
+			motor->stop_request = 0U;
 			return;
 		}
 		interval = motor->off_ticks;
@@ -76,6 +84,36 @@ void motor_set_compare(StepperMotor_t *motor)
 	uint16_t next_compare = (uint16_t)(previous_compare + interval);
 	__HAL_TIM_SET_COMPARE(motor->htim, motor->channel, next_compare);
 }
+
+void stepper_motor_stop(StepperMotor_t *motor)
+{
+	motor->stop_request = 1U;
+}
+
+
+void homing_init(StepperMotor_t* motor)
+{
+	if(motor->home_pending && (uint32_t)(HAL_GetTick()- motor->home_last_edge) >= 20U)
+	{
+		motor->home_pending = 0;
+		motor->at_home = (HAL_GPIO_ReadPin(motor->home_port, motor->home_pin) == GPIO_PIN_SET);
+
+	}
+	if(motor->at_home)
+	{
+		if(motor->motor_busy)
+		{
+			stepper_motor_stop(motor);
+		}
+		return;
+	}
+	if(!motor->motor_busy)
+		{
+			stepper_motor_set(motor,60000,3000, 1);
+		}
+}
+
+
 
 
 void servo_motor_set(uint32_t angel)
