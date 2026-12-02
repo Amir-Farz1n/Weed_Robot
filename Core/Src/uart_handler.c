@@ -26,8 +26,6 @@ volatile float weed_x = 0.0f;
 volatile float weed_y = 0.0f;
 volatile float weed_z = 0.0f;
 
-static void InterpretCommand(const char *command_buffer);
-
 
 
 void status_receiver_init()

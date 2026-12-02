@@ -37,8 +37,8 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 
 	motor->steps_remaining = step;
 	motor->off_ticks = delay;
-	motor->step_high = 0;
-	motor->motor_busy = 1;
+	motor->step_high = 0U;
+	motor->motor_busy = 1U;
 	motor->stop_request = 0U;
 	uint16_t first_compare = (uint16_t)(__HAL_TIM_GET_COUNTER(motor->htim)+ motor->off_ticks);
 	__HAL_TIM_SET_COMPARE(motor->htim, motor->channel, first_compare);
@@ -93,24 +93,19 @@ void stepper_motor_stop(StepperMotor_t *motor)
 
 void homing_init(StepperMotor_t* motor)
 {
-	if(motor->home_pending && (uint32_t)(HAL_GetTick()- motor->home_last_edge) >= 20U)
-	{
-		motor->home_pending = 0;
-		motor->at_home = (HAL_GPIO_ReadPin(motor->home_port, motor->home_pin) == GPIO_PIN_SET);
-
-	}
-	if(motor->at_home)
-	{
-		if(motor->motor_busy)
-		{
-			stepper_motor_stop(motor);
-		}
-		return;
-	}
 	if(!motor->motor_busy)
+	{
+		motor->at_home = (HAL_GPIO_ReadPin(motor_x.home_port, motor_x.home_pin) == GPIO_PIN_SET);
+		if(motor->at_home)
 		{
-			stepper_motor_set(motor,60000,3000, 1);
+			motor->home_pending = 0;
+			return;
 		}
+
+		motor->home_pending = 1;
+		stepper_motor_set(motor,60000,3000, 1);
+	}
+
 }
 
 

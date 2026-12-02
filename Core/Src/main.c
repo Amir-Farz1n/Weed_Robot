@@ -965,13 +965,22 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
 	if(GPIO_Pin == motor_x.home_pin)
 	{
-		motor_x.home_pending = 1;
-		motor_x.home_last_edge = HAL_GetTick();
+		motor_x.at_home = (HAL_GPIO_ReadPin(motor_x.home_port, motor_x.home_pin) == GPIO_PIN_SET);
+		if(motor_x.home_pending && motor_x.at_home)
+		{
+			stepper_motor_stop(&motor_x);
+			motor_x.home_pending = 0;
+		}
+
 	}
 	if(GPIO_Pin == motor_y.home_pin)
 	{
-		motor_y.home_pending = 1;
-		motor_y.home_last_edge = HAL_GetTick();
+		motor_y.at_home = (HAL_GPIO_ReadPin(motor_y.home_port, motor_y.home_pin) == GPIO_PIN_SET);
+		if(motor_y.home_pending && motor_y.at_home)
+		{
+			stepper_motor_stop(&motor_y);
+			motor_y.home_pending = 0;
+		}
 	}
 }
 
