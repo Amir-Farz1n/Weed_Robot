@@ -23,6 +23,10 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 	{
 		return;
 	}
+	if(motor->at_home && dir)
+	{
+		return;
+	}
 
 	HAL_GPIO_WritePin(motor->port, PIN(motor->pin_ena), GPIO_PIN_RESET);
 
