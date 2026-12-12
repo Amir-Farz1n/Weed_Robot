@@ -33,6 +33,7 @@
 #include "RF_receiver.h"
 #include "stepper_motor.h"
 #include "manual_control.h"
+#include "auto_control.h"
 
 /* USER CODE END Includes */
 
@@ -84,6 +85,7 @@ extern volatile float weed_x;
 extern volatile float weed_y;
 extern volatile float weed_z;
 char msg_1[256];
+uint8_t is_auto_mode = 0;
 uint32_t servo_pulse1;
 StepperMotor_t motor_y = {
 		.port = GPIOF,
@@ -192,115 +194,35 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  //HAL_TIM_IC_Start_IT(&htim1, TIM_CHANNEL_1);
-
-  //HAL_StatusTypeDef status;
-  //uint32_t i2c_error;
-  //magnetron_set(WEED_B);
-  //servo_motor_set(0);
-
-
-
-
-
 
   while (1)
   {
-
-	  /*while(channels[0]>1700)
-	  	{
-		  magnetron_set(WEED_D);
-	  	}*/
-
-	  manual_control();
-
-
-
-	  //HAL_GPIO_WritePin(GPIOB,GPIO_PIN_1,GPIO_PIN_SET);
-	  //wheel_set_velocity(&wheel_right,2,0);
-	  //status = Set_MCP4725_Voltage(&hi2c1, 4000);
-	  //i2c_error = HAL_I2C_GetError(&hi2c1);
-	  //HAL_GPIO_WritePin(GPIOC,GPIO_PIN_9,GPIO_PIN_SET);
-
-
-
-	  /*sprintf(msg_1,
-	          "CH1:%d CH2:%d CH3:%d CH4:%d CH5:%d CH6:%d CH7:%d CH8:%d\r\n",
-	          channels[0], channels[1], channels[2], channels[3],
-	          channels[4], channels[5], channels[6], channels[7]);
-
-	  HAL_UART_Transmit(&huart3, (uint8_t*)msg_1, strlen(msg_1), 100);
-	  HAL_Delay(1000);*/
-
-
-
-	  //servo_pulse1 = map(channels[4],180,1800,0,180);
-	  //servo_motor_set(servo_pulse1);
-
-
-
-	  //stepper_motor_set(&motor_x,100,7000, 0);
-	  //manual_control();
-	  /*if(robot_state == STATE_WAITING)
+	  if(HAL_GPIO_ReadPin(GPIOD, GPIO_PIN_3) == GPIO_PIN_SET)
 	  {
-		  //servo_motor_set(0);
-		  //manual_control();
-
-	  }*/
-
-
-
-	  /*if(new_command_received)
-	  {
-		  new_command_received = 0;
-		  switch(robot_state)
+		  if(!is_auto_mode)
 		  {
-		  case STATE_WAITING:
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"WAITING\r\n", 10, 100);
-			  break;
-
-		  case STATE_SCANNING:
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"SCANNING!!\r\n", 12, 100);
-
-			  //Set_MCP4725_Voltage(3000);
-			  //HAL_Delay(5000);
-			  break;
-
-		  case STATE_DETECTED:
-
-		  	  HAL_UART_Transmit(&huart3, (uint8_t*)"DETECTED\r\n", 10, 100);
-		      HAL_UART_Transmit(&huart3, (uint8_t*)"Coordinates Received\r\n", 22, 100);
-		  	  break;
-
-		  case STATE_ACTUATING:
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"ACTUATING\r\n", 11, 100);
-			  //servo_motor_set(45);
-			  //stepper_motor_set(&motor_x,(int)((sqrt(weed_z*weed_z-650*650)-220)*86.67),3000, 0);
-			  //stepper_motor_set(&motor_y,5300,3000, 1);
-
-			  while(channels[0]<1700)
-			  {
-				  manual_control();
-			  }
-			  //stepper_motor_set(&motor_y,4000,3000, 1);
-
-
-			  //servo_motor_set(35);
-			  //stepper_motor_set(&motor_x,(int)((sqrt(weed_z*weed_z-650*650)-200)*86.67),3000, 0);
-			  //stepper_motor_set(&motor_y,4300,3000, 1);
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"ACTUATION DONE\r\n", 16, 100);
-			  //robot_state = STATE_TREATING;
-			  break;
-
-		  case STATE_TREATING:
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"TREATING\r\n", 10, 100);
-			  magnetron_set(weed_type);
-			  HAL_UART_Transmit(&huart3, (uint8_t*)"TREATING DONE\r\n", 15, 100);
-			  robot_state = STATE_WAITING;
-			  break;
-
+			  stepper_motor_stop(&motor_x);
+			  stepper_motor_stop(&motor_y);
+			  while(motor_x.motor_busy || motor_y.motor_busy);
+			  homing_init(&motor_x);
+			  homing_init(&motor_y);
+			  while(!motor_x.at_home || !motor_y.at_home || motor_x.motor_busy || motor_y.motor_busy);
+			  servo_motor_set(0);
+			  is_auto_mode = 1;
 		  }
-	  }*/
+		  ProcessCommand();
+		  if(new_command_received)
+		  {
+			  new_command_received = 0;
+
+			  auto_control();
+		  }
+	  }
+	  else
+	  {
+		  is_auto_mode = 0;
+		  manual_control();
+	  }
 
     /* USER CODE END WHILE */
 
@@ -899,6 +821,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : PD3 */
+  GPIO_InitStruct.Pin = GPIO_PIN_3;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
 
   /*Configure GPIO pin : PB8 */
   GPIO_InitStruct.Pin = GPIO_PIN_8;

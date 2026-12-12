@@ -8,24 +8,31 @@
 
 #include "stepper_motor.h"
 #include "robot_state.h"
-
+#include <stdint.h>
+#include <stdbool.h>
 
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim2;
 
-void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint8_t dir)
+extern StepperMotor_t motor_y, motor_x;
+
+bool stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint8_t dir)
 {
 	if(motor->motor_busy)
 	{
-		return;
+		return false;
 	}
 	if(step == 0)
 	{
-		return;
+		return true;
 	}
-	if(motor->at_home && dir)
+	if(motor->at_home && dir && (motor == &motor_x))
 	{
-		return;
+		return false;
+	}
+	if(motor->at_home && !dir && (motor == &motor_y))
+	{
+		return false;
 	}
 
 	HAL_GPIO_WritePin(motor->port, PIN(motor->pin_ena), GPIO_PIN_RESET);
@@ -51,10 +58,12 @@ void stepper_motor_set(StepperMotor_t* motor,uint32_t step, uint32_t delay, uint
 
 	if(status != HAL_OK)
 	{
-		motor->motor_busy = 0;
+		motor->steps_remaining = 0U;
+		motor->motor_busy = 0U;
+		return false;
 	}
 
-	return;
+	return true;
 
 }
 
@@ -99,18 +108,28 @@ void homing_init(StepperMotor_t* motor)
 {
 	if(!motor->motor_busy)
 	{
-		motor->at_home = (HAL_GPIO_ReadPin(motor_x.home_port, motor_x.home_pin) == GPIO_PIN_SET);
+		motor->at_home = (HAL_GPIO_ReadPin(motor->home_port, motor->home_pin) == GPIO_PIN_SET);
 		if(motor->at_home)
 		{
-			motor->home_pending = 0;
+			motor->home_pending = 0U;
 			return;
 		}
 
-		motor->home_pending = 1;
-		stepper_motor_set(motor,60000,3000, 1);
+		motor->home_pending = 1U;
+		if(motor == &motor_x)
+		{
+			stepper_motor_set(motor,60000,3000, 1);
+		}
+		else if(motor == &motor_y)
+		{
+			stepper_motor_set(motor,60000,3000, 0);
+		}
+
+
 	}
 
 }
+
 
 
 

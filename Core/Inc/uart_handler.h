@@ -21,7 +21,6 @@ extern uint8_t command_dma_buffer[UART_DMA_SIZE];
 void UART_CollectByte(uint8_t byte);
 void status_receiver_init();
 void ProcessCommand();
-static void InterpretCommand(const char *command_buffer);
 
 
 

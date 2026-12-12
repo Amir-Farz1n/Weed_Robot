@@ -25,7 +25,7 @@ volatile uint8_t new_command_received = 0;
 volatile float weed_x = 0.0f;
 volatile float weed_y = 0.0f;
 volatile float weed_z = 0.0f;
-
+static void InterpretCommand(const char *command_buffer);
 
 
 void status_receiver_init()
@@ -56,8 +56,27 @@ void UART_CollectByte(uint8_t byte)
 
 void ProcessCommand()
 {
-	InterpretCommand(command_queue[queue_read]);
+	if(queue_read == queue_write)
+	{
+		return;
+	}
+
+	char command[COMMAND_SIZE];
+	size_t i = 0;
+
+	 while (i < sizeof(command) - 1U)
+	 {
+	     command[i] = command_queue[queue_read][i];
+	     if (command[i] == '\0')
+	     {
+	         break;
+	     }
+	     ++i;
+	 }
+	 command[i] = '\0';
+
 	queue_read = (uint8_t)((queue_read + 1U) % COMMAND_SLOT);
+	InterpretCommand(command);
 }
 
 static void InterpretCommand(const char *command_buffer)
